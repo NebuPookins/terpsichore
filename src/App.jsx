@@ -260,6 +260,17 @@ const isIntInRange = (value, { min, max }) =>
 // Sessions are stored oldest-first; insights depend on that order.
 const byDate = (a, b) => a.date.localeCompare(b.date);
 
+// The volume level to record on a session logged for `date`. Progression
+// counts sessions at the current level, so back-filling an old day must not
+// stamp it with today's level. Levels are only recorded on sessions, so a past
+// date takes the level of the latest session on or before it (keeping an
+// overwritten session's own level), falling back to the current level.
+const volumeLevelForDate = (sessions, date, today, currentLevel) =>
+  date === today
+    ? currentLevel
+    : sessions.findLast((s) => s.date <= date && s.volumeLevel != null)?.volumeLevel ??
+      currentLevel;
+
 // ============================================================
 // BACKUP PARSING
 // ============================================================
@@ -2123,7 +2134,10 @@ export default function App() {
     updateSessions((current) =>
       [
         ...current.filter((s) => s.date !== data.date),
-        { ...data, volumeLevel: settings.volumeLevel },
+        {
+          ...data,
+          volumeLevel: volumeLevelForDate(current, data.date, today, settings.volumeLevel),
+        },
       ].sort(byDate)
     );
 
